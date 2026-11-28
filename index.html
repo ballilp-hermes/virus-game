@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>病毒遊戲 · The Virus Game</title>
+<meta name="description" content="病毒遊戲 — 五人以上圍桌的隱藏身份推理遊戲：化驗、檢疫、投票隔離，在有限回合內找出潛伏的播毒者，或把解藥做出來。">
+<style>
+:root{
+  --bg:#0b1020; --panel:#141b2e; --panel2:#1b2440; --line:#2a3454;
+  --txt:#e8edf9; --dim:#94a1c2; --acc:#4ade80; --virus:#f87171;
+  --blue:#60a5fa; --gold:#fbbf24; --purple:#a78bfa;
+  --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC","Segoe UI",Roboto,sans-serif;
+  font-size:16px;-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,#16203a 0%,#0b1020 60%)}
+#app{max-width:560px;margin:0 auto;padding:14px 12px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.brand{display:flex;align-items:baseline;gap:8px;font-size:19px;letter-spacing:.5px}
+.brand b{font-weight:700}
+.brand span{font-size:11.5px;color:var(--dim);letter-spacing:.6px;text-transform:uppercase}
+button{font-family:inherit;font-size:14px;color:var(--txt);background:var(--panel2);
+  border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-height:44px;cursor:pointer;
+  transition:transform .06s ease, background .15s ease, border-color .15s ease}
+button:active{transform:scale(.98)}
+button.primary{background:linear-gradient(180deg,#2f7d54,#22603f);border-color:#3f9e6c;font-weight:600}
+button.ghost{background:transparent;color:var(--dim);border-color:var(--line)}
+button.wide{width:100%;margin-top:8px}
+button[disabled]{opacity:.4;cursor:default}
+button.danger{background:linear-gradient(180deg,#7a2f38,#5b2028);border-color:#a8434f}
+button.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(74,222,128,.22)}
+.ghost.small{font-size:12.5px;padding:7px 10px;min-height:36px}
+#setup .lead{color:var(--dim);font-size:14px;line-height:1.65;margin:6px 0 16px}
+.row{display:flex;align-items:center;gap:10px;margin:12px 0}
+.lbl{font-size:13.5px;color:var(--dim);min-width:66px}
+.seg{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:64px;padding:10px 6px;font-size:13.5px}
+.hint{font-size:12.5px;color:var(--dim);line-height:1.6;margin:10px 0 14px}
+.hud{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px}
+.hudTop{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+.hudTop b{color:var(--txt);font-weight:600}
+.cure{height:9px;background:#0a1224;border:1px solid var(--line);border-radius:99px;margin:9px 0 8px;overflow:hidden}
+.cure i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#4ade80);transition:width .5s ease}
+.hudBot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim)}
+.role{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:11px 13px;margin-bottom:10px}
+.roleTop{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.roleName{font-size:15.5px;font-weight:700}
+.tag{font-size:11.5px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim);background:#0e1628}
+.tag.spr{color:#fecaca;border-color:#7f3540;background:#2a1219}
+.tag.cit{color:#bbf7d0;border-color:#2f6a4b;background:#0f2419}
+.roleDesc{font-size:12.8px;color:var(--dim);line-height:1.6;margin-top:7px}
+.seats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.seat{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:9px 8px 8px;text-align:center;min-height:82px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.seat .num{font-size:19px;font-weight:700;line-height:1}
+.seat .nm{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .bd{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;margin-top:2px}
+.seat .bd span{font-size:9.5px;padding:1px 5px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+.seat.me{border-color:#3f6fb5;background:#152340}
+.seat.out{opacity:.5}
+.seat.out .num{text-decoration:line-through}
+.seat.hit{border-color:var(--acc);box-shadow:0 0 0 2px rgba(74,222,128,.18)}
+.seat.dead{border-color:#5b2028}
+.seat .vote{position:absolute;top:-6px;right:-4px;background:#1d4ed8;color:#fff;font-size:10.5px;
+  border-radius:99px;padding:1px 6px;border:1px solid #3b82f6}
+.badge-spr{color:#fca5a5!important;border-color:#7f3540!important;background:#2a1219}
+.badge-inf{color:#fdba74!important;border-color:#7c4a12!important;background:#2a1c0e}
+.badge-out{color:#c7d2fe!important}
+.prompt{font-size:13px;color:var(--gold);line-height:1.55;margin:0 0 8px;min-height:20px}
+.acts{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-bottom:12px}
+.acts button{font-size:13px;padding:11px 6px}
+.acts.single{grid-template-columns:1fr}
+.log{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;
+  max-height:34vh;overflow:auto;font-size:12.8px;line-height:1.65;color:var(--dim)}
+.log div{padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+.log div:last-child{border-bottom:0}
+.log b{color:var(--txt);font-weight:600}
+.log .ok{color:#86efac}
+.log .bad{color:#fca5a5}
+.log .sys{color:#93c5fd}
+.log .hd{color:var(--gold);font-size:11.5px;letter-spacing:.4px;text-transform:uppercase;margin-top:6px}
+.result{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.result h3{margin:0 0 6px;font-size:19px}
+.result p{margin:0 0 10px;font-size:13px;color:var(--dim);line-height:1.6}
+.sheet{position:fixed;inset:0;background:rgba(4,7,15,.82);display:flex;align-items:flex-end;z-index:50;
+  backdrop-filter:blur(3px)}
+.sheetIn{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;
+  margin:0 auto;max-height:86vh;overflow:auto;padding:16px 16px 22px}
+.sheetIn h2{margin:0 0 10px;font-size:16.5px}
+#rulesBody{font-size:13.2px;line-height:1.75;color:var(--txt)}
+#rulesBody h3{font-size:13.5px;margin:14px 0 5px;color:var(--gold)}
+#rulesBody ul{margin:5px 0;padding-left:18px;color:var(--dim)}
+#rulesBody li{margin:3px 0}
+#rulesBody p{margin:6px 0;color:var(--dim)}
+#rulesBody .k{color:var(--txt);font-weight:600}
+.foot{text-align:center;font-size:11px;color:#4b5a7d;margin-top:18px;line-height:1.7}
+[hidden]{display:none!important}
+@media (max-width:340px){
+  .seats{grid-template-columns:repeat(2,1fr)}
+  .brand span{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b id="brandName">病毒遊戲</b><span>The Virus Game</span></div>
+    <button id="langBtn" class="ghost small">EN</button>
+  </header>
+
+  <section id="setup">
+    <p class="lead" id="lead"></p>
+    <div class="row"><span class="lbl" id="lblPlayers"></span><div class="seg" id="segPlayers"></div></div>
+    <div class="row"><span class="lbl" id="lblSide"></span><div class="seg" id="segSide"></div></div>
+    <p class="hint" id="setupHint"></p>
+    <button id="startBtn" class="primary wide"></button>
+    <button id="btnRules" class="ghost wide"></button>
+  </section>
+
+  <section id="game" hidden>
+    <div class="hud">
+      <div class="hudTop"><span id="roundLbl"></span><span id="phaseLbl"></span></div>
+      <div class="cure"><i id="cureBar"></i></div>
+      <div class="hudBot"><span id="statLine"></span><span id="livingLine"></span></div>
+    </div>
+    <div class="role" id="roleCard"></div>
+    <div class="seats" id="seats"></div>
+    <p class="prompt" id="prompt"></p>
+    <div class="acts" id="actions"></div>
+    <div class="log" id="log"></div>
+    <div class="result" id="resultCard" hidden></div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<div class="sheet" id="rules" hidden>
+  <div class="sheetIn">
+    <h2 id="rulesTitle"></h2>
+    <div id="rulesBody"></div>
+    <button id="rulesClose" class="primary wide"></button>
+  </div>
+</div>
+<script>
+/* ========== i18n ========== */
+const I18N = {
+  zh: {
+    title:'病毒遊戲',
+    lead:'一場只有桌、牌和嘴巴的推理遊戲：兩名播毒者潛伏在你們之中，看不見的感染正沿號碼一路傳下去。你可以化驗、檢疫、投票把人隔離，或者埋頭研究，趕在病毒擴散之前把解藥做出來。',
+    players:'人數', side:'你的身份', start:'開始遊戲', rules:'遊戲規則',
+    sideRandom:'隨機', sideCit:'市民陣營', sideSpr:'播毒者',
+    hint:'5、7 或 9 人同桌，你對戰電腦玩家。號碼公開，身份保密。',
+    round:'回合 {r}/{m}', cure:'解藥 {c}/{g}', stat:'感染 {i} 人 · 死亡 {d} 人', living:'存活 {n} 人', spectate:'你已死亡 · 旁觀中',
+    roleYou:'你的身份', number:'號碼 {n} 號',
+    roleSpr:'播毒者', roleInsp:'檢疫官', roleRes:'研究員', roleCit:'市民',
+    descSpr:'每晚你可以沿號碼鏈傳染，另有一次注射（任意感染一人）和一次子彈（直接殺一人）。你和另一名播毒者互相認識。',
+    descInsp:'每回合可以檢疫一人，得知他是否播毒者。你是市民陣營最重要的眼睛 — 但一旦身份暴露，就會被針對。',
+    descRes:'你研究解藥的效率最高（每回合 +11%）。低調做事，活得夠久。',
+    descCit:'每回合選一個動作：化驗（看誰已受感染）或研究（推進解藥 +6%）。',
+    phaseAct:'行動階段', phaseVote:'投票隔離',
+    phaseSpread:'病毒傳播', phaseOver:'遊戲結束',
+    actTest:'化驗', actInspect:'檢疫', actResearch:'研究', actInject:'注射', actBullet:'子彈', actSkip:'跳過',
+    actTestCost:'化驗一人：得知他是否已受感染。', actInspectCost:'檢疫一人：得知他是否播毒者。',
+    actResearchCost:'推進解藥 +{n}%。', actInjectCost:'一次全場：任意感染一人（不經號碼鏈）。',
+    actBulletCost:'一次全場：直接殺死一人，身份公開。',
+    pickTarget:'選一個號碼作為目標。', pickVote:'投票把一人隔離，得票最多者出局。',
+    skipVote:'棄權',
+    logRound:'— 第 {r} 回合 —',
+    logCure:'解藥推進至 {c}%。',
+    logInfect:'本回合新增 {n} 人受感染。',
+    logDeath:'{name}（{num} 號）死亡，身份是{role}。',
+    logQuar:'{name}（{num} 號）被投票隔離，身份是{role}。',
+    logTest:'{by} 化驗 {num} 號：{res}。',
+    logInspect:'{by} 檢疫 {num} 號：{res}。',
+    logVote:'{by} → {num} 號',
+    logNoQuar:'投票未有結果，本回合無人被隔離。',
+    logSpread:'號碼鏈開始傳染……',
+    pos:'陽性', neg:'陰性', sprYes:'播毒者', sprNo:'不是播毒者',
+    claimNone:'{by}：這回合我在研究。',
+    winCit:'市民勝利', winSpr:'播毒者勝利',
+    whyCure:'解藥做出來了，病毒被壓下去。',
+    whySprOut:'兩名播毒者都已出局。',
+    whyMass:'感染人數過半，城市失守。',
+    whyTimeout:'回合用盡，解藥未完成，病毒留了下來。',
+    youWin:'你贏了。', youLose:'你輸了。',
+    again:'再來一局',
+    rulesTitle:'病毒遊戲 · 規則',
+    close:'知道了',
+    alive:'存活', outQ:'已隔離', outD:'已死亡', you:'你', voted:'票',
+    infectedTag:'已感染',
+    foot:'病毒遊戲 · 原創桌遊改編 · 免費遊玩',
+    labPen:'實驗室 {p}%',
+    logBlocked:'{num} 號已有抗體，感染沒有生效。',
+    logImmuneBreak:'號碼鏈斷開了一次。'
+  },
+  en: {
+    title:'The Virus Game',
+    lead:'A deduction game played with nothing but a table, cards and talk: two spreaders are hiding among you and an invisible infection is running down the number line. Test, inspect, vote people into quarantine — or bury yourself in the lab and finish the cure before the city falls.',
+    players:'Players', side:'Your role', start:'Start game', rules:'How to play',
+    sideRandom:'Random', sideCit:'Citizen side', sideSpr:'Spreader',
+    hint:'5, 7 or 9 at the table, you against bots. Numbers are public, roles are not.',
+    round:'Round {r}/{m}', cure:'Cure {c}/{g}', stat:'{i} infected · {d} dead', living:'{n} alive', spectate:'You are out — spectating',
+    roleYou:'Your role', number:'No. {n}',
+    roleSpr:'Spreader', roleInsp:'Inspector', roleRes:'Researcher', roleCit:'Citizen',
+    descSpr:'Each night the infection runs down the number chain; once per game you also get an injection (infect anyone, off-chain) and a bullet (kill anyone outright). You and the other spreader know each other.',
+    descInsp:'Each round you may inspect one player and learn whether they are a spreader. You are the citizen side\u2019s only real eyes — and the moment you are exposed, you become the target.',
+    descRes:'You get the most out of research (+11% per round). Stay quiet, stay alive.',
+    descCit:'One action a round: test (see who is infected) or research (+6% cure).',
+    phaseAct:'Actions', phaseVote:'Quarantine vote',
+    phaseSpread:'The virus spreads', phaseOver:'Game over',
+    actTest:'Test', actInspect:'Inspect', actResearch:'Research', actInject:'Inject', actBullet:'Bullet', actSkip:'Skip',
+    actTestCost:'Test one player: are they infected?', actInspectCost:'Inspect one player: are they a spreader?',
+    actResearchCost:'Advance the cure by {n}%.', actInjectCost:'Once per game: infect anyone, ignoring the number chain.',
+    actBulletCost:'Once per game: kill anyone outright. Their role is revealed.',
+    pickTarget:'Pick a number to target.', pickVote:'Vote to quarantine one player. Most votes leaves the game.',
+    skipVote:'Abstain',
+    logRound:'— Round {r} —',
+    logCure:'Cure advanced to {c}%.',
+    logInfect:'{n} new infection(s) this round.',
+    logDeath:'{name} (No. {num}) has died — {role}.',
+    logQuar:'{name} (No. {num}) was voted into quarantine — {role}.',
+    logTest:'{by} tested No. {num}: {res}.',
+    logInspect:'{by} inspected No. {num}: {res}.',
+    logVote:'{by} → No. {num}',
+    logNoQuar:'No clear majority — nobody was quarantined.',
+    logSpread:'The number chain starts to spread…',
+    pos:'positive', neg:'negative', sprYes:'a spreader', sprNo:'not a spreader',
+    claimNone:'{by}: researching this round.',
+    winCit:'Citizens win', winSpr:'Spreaders win',
+    whyCure:'The cure is finished and the outbreak is pushed back.',
+    whySprOut:'Both spreaders are out of the game.',
+    whyMass:'More than half the table is infected. The city is lost.',
+    whyTimeout:'The rounds ran out with the cure unfinished — the virus stays.',
+    youWin:'You win.', youLose:'You lose.',
+    again:'Play again',
+    rulesTitle:'The Virus Game · Rules',
+    close:'Got it',
+    alive:'alive', outQ:'quarantined', outD:'dead', you:'YOU', voted:'votes',
+    infectedTag:'infected',
+    foot:'The Virus Game · an original tabletop adaptation · free to play',
+    labPen:'lab {p}%',
+    logBlocked:'No. {num} was immune — the infection did not take.',
+    logImmuneBreak:'The chain broke once.'
+  }
+};
+let LANG = localStorage.getItem('vg_lang') || 'zh';
+const t = (k, vars) => {
+  let s = (I18N[LANG] && I18N[LANG][k]) || (I18N.zh[k] || k);
+  if (vars) for (const kk in vars) s = s.split('{' + kk + '}').join(vars[kk]);
+  return s;
+};
+
+/* ========== rules text ========== */
+const RULES = {
+  zh: `
+<p><span class="k">一句話：</span>兩名播毒者藏在桌中。市民要把他們揪出來，或者把解藥推到目標值 — 回合數與目標見下表。</p>
+<h3>設置</h3>
+<ul>
+<li>5、7 或 9 人。每人抽一個公開號碼（1 至 N），號碼決定感染傳播的順序。</li>
+<li>身份保密：<span class="k">播毒者 2 名</span>、<span class="k">檢疫官 1 名</span>、<span class="k">研究員 1 名</span>，其餘為<span class="k">市民</span>。</li>
+<li>兩名播毒者一開始就互相知道對方是誰。</li>
+</ul>
+<h3>人數、回合與解藥目標</h3>
+<ul>
+<li><span class="k">5 人</span>：5 回合，解藥目標 49%。</li>
+<li><span class="k">7 人</span>：5 回合，解藥目標 80%。</li>
+<li><span class="k">9 人</span>：6 回合，解藥目標 108%。</li>
+<li><span class="k">病毒會變異</span>：每有一名沿號碼鏈新受感染者，解藥目標 <span class="k">+4%</span>。所以拖得越久，解藥越難做到。</li>
+</ul>
+<h3>每回合流程</h3>
+<ul>
+<li><span class="k">1. 行動</span>：所有人同時秘密選一個動作 — 化驗（看某人是否已受感染）、檢疫（只有檢疫官，看某人是否播毒者）、研究（推進解藥：市民與檢疫官 +6%，研究員 +11%，播毒者偽裝 +3%）。每人每回合限一個動作。</li>
+<li><span class="k">2. 投票隔離</span>：公開投票，得票最多者被隔離出局。平票則本回合無人出局。出局者的<span class="k">身份即時公開</span>。</li>
+<li><span class="k">3. 傳染</span>：兩名播毒者本身就是傳染源，由第一回合起，各自把病毒傳給<span class="k">號碼序列中的下一名未受感染者</span>（最大號碼傳回最細號碼）。受感染者來不及傳人就已經死亡，所以病毒只會沿兩條鏈擴散。播毒者不會被自己人感染，已出局者不會被傳染。</li>
+</ul>
+<h3>播毒者的武器（各一次）</h3>
+<ul>
+<li><span class="k">注射</span>：任意感染一名玩家，不跟號碼鏈 — 用來打亂市民的推算。</li>
+<li><span class="k">子彈</span>：直接殺死一名玩家，身份公開。</li>
+</ul>
+<h3>感染代價</h3>
+<ul>
+<li>受感染的玩家自己會知道受感染，並且在<span class="k">下一個回合結束時死亡</span>（身份公開）。</li>
+<li>每回合結束，全場只知道新增感染人數，不知道是誰 — 要靠化驗和推算。</li>
+<li><span class="k">實驗室效率</span>：每有一名存活的受感染者（播毒者不計），研究效率 −15%，最低 40%。</li>
+</ul>
+<h3>勝利條件</h3>
+<ul>
+<li><span class="k">市民勝</span>：解藥達到該人數的目標值，或兩名播毒者都已出局。</li>
+<li><span class="k">播毒者勝</span>：存活玩家中有過半數已受感染，或回合用盡而解藥仍未完成。</li>
+</ul>
+<h3>給玩家的貼士</h3>
+<ul>
+<li>號碼鏈是公開的：如果你確認 3 號陽性，下一回合 4 號就會被傳染 — 你可以提早隔離 4 號，或者用研究換時間。</li>
+<li>有人自稱檢疫官並指出某人是播毒者？另一個「檢疫官」也出來了，就是其中一個在說謊。看誰的指控和死亡者的身份吻合。</li>
+`,
+  en: `
+<p><span class="k">In one line:</span> two spreaders are hiding at the table. The citizens must find them, or push the cure to its target — rounds and targets are listed below.</p>
+<h3>Setup</h3>
+<ul>
+<li>5, 7 or 9 players. Everyone draws a <span class="k">public number</span> (1 to N). The numbers decide the order in which the infection travels.</li>
+<li>Roles stay secret: <span class="k">2 Spreaders</span>, <span class="k">1 Inspector</span>, <span class="k">1 Researcher</span>, everyone else a <span class="k">Citizen</span>.</li>
+<li>The two spreaders know each other from the start.</li>
+</ul>
+<h3>Table size, rounds and cure target</h3>
+<ul>
+<li><span class="k">5 players</span> — 5 rounds, cure target 49%.</li>
+<li><span class="k">7 players</span> — 5 rounds, cure target 80%.</li>
+<li><span class="k">9 players</span> — 6 rounds, cure target 108%.</li>
+<li><span class="k">The virus mutates</span> — every new infection along the number chain raises the cure target by <span class="k">4%</span>. Waiting costs the lab ground.</li>
+</ul>
+<h3>Each round</h3>
+<ul>
+<li><span class="k">1. Actions</span> — everyone secretly picks one: test (is this player infected?), inspect (Inspector only — is this player a spreader?), or research (advance the cure: +6% for citizens and the Inspector, +11% for the Researcher, +3% for a spreader keeping cover). One action per player per round.</li>
+<li><span class="k">2. Quarantine vote</span> — open vote; the most-voted player leaves the game. A tie means nobody leaves. <span class="k">The role of anyone who leaves is revealed immediately.</span></li>
+<li><span class="k">3. Spread</span> — the two spreaders are the carriers, from the very first round. Each passes the virus to <span class="k">the next uninfected player up the number chain</span> (highest wraps to lowest). An infected player dies before passing it on, so the virus only ever travels along two chains. Spreaders cannot infect each other; players already out cannot be infected.</li>
+</ul>
+<h3>The spreaders' weapons (one use each)</h3>
+<ul>
+<li><span class="k">Inject</span> — infect any player, off the number chain. It exists to break the citizens' arithmetic.</li>
+<li><span class="k">Bullet</span> — kill any player outright; their role is revealed.</li>
+</ul>
+<h3>The cost of infection</h3>
+<ul>
+<li>An infected player knows it, and <span class="k">dies at the end of the next round</span> (role revealed).</li>
+<li>At the end of each round the table is told only <span class="k">how many</span> new infections there were — never who. Testing and arithmetic are the only ways to know.</li>
+<li><span class="k">Lab efficiency</span> — every living infected player (spreaders excluded) cuts research by 15%, down to a floor of 40%.</li>
+</ul>
+<h3>Winning</h3>
+<ul>
+<li><span class="k">Citizens win</span>: the cure reaches the target for your table size, or both spreaders are out.</li>
+<li><span class="k">Spreaders win</span>: more than half of the living players are infected, or the rounds run out with the cure unfinished.</li>
+</ul>
+<h3>Playing tips</h3>
+<ul>
+<li>The number chain is public. If you confirm No. 3 is positive, No. 4 is infected next round — quarantine No. 4 early, or trade time for research.</li>
+<li>Two players both claiming to be the Inspector means one of them is lying. Watch whose accusations match the roles revealed when people leave.</li>
+`
+};
+</script>
+<script>
+/* ==========================================================
+   病毒遊戲 · engine
+   ========================================================== */
+const $ = id => document.getElementById(id);
+const NAMES = ['阿俊','小美','阿朗','May','阿Wing','陳太','大劉','阿豆'];
+const ROUNDS = { 5:5, 7:5, 9:6 };
+let GAIN = { cit:6, res:11, insp:6, spr:3 };
+let DECAY = 0.15;      // research penalty per living infected player
+let GOALS = { 5:49, 7:80, 9:108 };
+let MUT = 4;          // the virus mutates: every new chain infection raises the cure target
+function goalFor(n){ return GOALS[n] || 100; }
+
+let opt = { n:7, side:'random' };
+let G = null;
+let pending = null;   // action waiting for a target
+
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function alivePlayers(){ return G.players.filter(p=>p.alive); }
+function byNum(){ return alivePlayers().slice().sort((a,b)=>a.num-b.num); }
+function P(i){ return G.players[i]; }
+function clamp(v,a,b){ return v<a?a:v>b?b:v; }
+
+/* ---------- setup ---------- */
+function renderSetup(){
+  $('brandName').textContent = t('title');
+  $('lead').textContent = t('lead');
+  $('lblPlayers').textContent = t('players');
+  $('lblSide').textContent = t('side');
+  $('setupHint').textContent = t('hint');
+  $('startBtn').textContent = t('start');
+  $('btnRules').textContent = t('rules');
+  $('foot').textContent = t('foot');
+  $('langBtn').textContent = LANG === 'zh' ? 'EN' : '中文';
+  document.documentElement.lang = LANG === 'zh' ? 'zh-Hant' : 'en';
+
+  const sp = $('segPlayers'); sp.innerHTML = '';
+  [5,7,9].forEach(n=>{
+    const b = document.createElement('button');
+    b.textContent = n + (LANG==='zh' ? ' 人' : 'P');
+    if (opt.n === n) b.classList.add('sel');
+    b.onclick = () => { opt.n = n; renderSetup(); };
+    sp.appendChild(b);
+  });
+  const ss = $('segSide'); ss.innerHTML = '';
+  [['random','sideRandom'],['cit','sideCit'],['spr','sideSpr']].forEach(([v,k])=>{
+    const b = document.createElement('button');
+    b.textContent = t(k);
+    if (opt.side === v) b.classList.add('sel');
+    b.onclick = () => { opt.side = v; renderSetup(); };
+    ss.appendChild(b);
+  });
+}
+
+/* ---------- game creation ---------- */
+function startGame(n, side, silent){
+  n = n || opt.n; side = side || opt.side;
+  const roles = ['spr','spr','insp','res'];
+  while (roles.length < n) roles.push('cit');
+  shuffle(roles);
+  const nums = shuffle(Array.from({length:n},(_,k)=>k+1));
+  const pool = shuffle(NAMES.slice());
+  const players = [];
+  for (let i=0;i<n;i++){
+    players.push({
+      i, name: i===0 ? t('you') : pool[(i-1)%pool.length],
+      num: nums[i], role: roles[i], bot: i!==0,
+      alive:true, out:null, infected:false, ticks:0,
+      injectUsed:false, bulletUsed:false,
+      myTests:{}, myInspects:{}
+    });
+  }
+  if (side === 'cit' || side === 'spr'){
+    const cur = players[0].role;
+    const want = side === 'spr' ? 'spr' : 'cit';
+    const ok = side === 'spr' ? cur === 'spr' : cur !== 'spr';
+    if (!ok){
+      const j = players.findIndex(p=>p.bot && (want==='spr' ? p.role==='spr' : p.role!=='spr'));
+      const tmp = players[0].role; players[0].role = players[j].role; players[j].role = tmp;
+    }
+  }
+  G = {
+    n, round:1, phase:'act', cure:0, players, human:0,
+    log:[], claims:[], sus:{}, trust:{}, votes:{}, over:false,
+    goal: goalFor(n), maxR: (ROUNDS[n] || 5), winner:null, reason:'', humanAct:null, pen:1, spreaders: players.filter(p=>p.role==='spr').map(p=>p.i)
+  };
+  players.forEach(p=>{ G.sus[p.i] = {}; players.forEach(q=>{ G.sus[p.i][q.i] = 0; }); G.trust[p.i] = 1; });
+  G.spreaders.forEach(i=>{ const other = G.spreaders.find(x=>x!==i); G.sus[i][other] = -99; });
+
+  if (!silent){
+    $('setup').hidden = true;
+    $('game').hidden = false;
+  }
+  $('resultCard').hidden = true;
+  G.log = [];
+  log('logRound', {r:1}, 'hd');
+  render();
+}
+
+function log(k, vars, cls){ G.log.push({k, vars, cls, r:G.round}); renderLog(); }
+
+/* ---------- rendering ---------- */
+function render(){
+  if (!G) return;
+  $('roundLbl').textContent = t('round', {r:Math.min(G.round, G.maxR), m:G.maxR});
+  $('phaseLbl').textContent = t(G.phase==='vote' ? 'phaseVote' : G.phase==='spread' ? 'phaseSpread' : G.phase==='over' ? 'phaseOver' : 'phaseAct');
+  $('cureBar').style.width = clamp(G.cure,0,G.goal) + '%';
+  const living = alivePlayers();
+  const infected = living.filter(p=>p.infected).length;
+  const dead = G.players.filter(p=>p.out==='d').length;
+  $('statLine').textContent = t('stat', {i:infected, d:dead}) + ' · ' + t('cure', {c:Math.round(G.cure), g:G.goal}) +
+    (G.pen != null && G.pen < 0.999 ? ' · ' + t('labPen', {p:Math.round(G.pen*100)}) : '');
+  $('livingLine').textContent = t('living', {n:living.length});
+  renderRole(); renderSeats(); renderActions(); renderLog();
+  const meNow = G.players[G.human];
+  if (!G.over && !meNow.alive) scheduleSpectate();
+}
+
+/* a dead human watches the rest play out */
+function scheduleSpectate(){
+  if (!G || G.over) return;
+  const tk = (G.specToken = (G.specToken || 0) + 1);
+  setTimeout(() => {
+    if (!G || G.over || tk !== G.specToken) return;
+    if (G.phase === 'act'){ G.humanAct = null; resolveActions(); }
+    else if (G.phase === 'vote'){ castVote(null); }
+  }, 900);
+}
+
+function renderRole(){
+  const me = G.players[G.human];
+  const rk = me.role === 'spr' ? 'roleSpr' : me.role === 'insp' ? 'roleInsp' : me.role === 'res' ? 'roleRes' : 'roleCit';
+  const dk = me.role === 'spr' ? 'descSpr' : me.role === 'insp' ? 'descInsp' : me.role === 'res' ? 'descRes' : 'descCit';
+  const isSpr = me.role === 'spr';
+  let partner = '';
+  if (isSpr){
+    const other = G.players.find(p=>p.role==='spr' && p.i!==me.i);
+    if (other) partner = (LANG==='zh' ? '同伙：' : 'Partner: ') + other.num + (LANG==='zh'?' 號 · ':' · ') + other.name;
+  }
+  $('roleCard').innerHTML =
+    '<div class="roleTop">' +
+      '<span class="roleName">' + t('roleYou') + ' · ' + t(rk) + '</span>' +
+      '<span class="tag ' + (isSpr?'spr':'cit') + '">' + t('number',{n:me.num}) + '</span>' +
+      (me.infected ? '<span class="tag" style="color:#fdba74;border-color:#7c4a12">' + t('infectedTag') + '</span>' : '') +
+    '</div>' +
+    '<div class="roleDesc">' + t(dk) + (partner ? '<br><b>' + partner + '</b>' : '') + '</div>';
+}
+
+function renderSeats(){
+  const box = $('seats'); box.innerHTML = '';
+  const tally = {};
+  Object.values(G.votes || {}).forEach(v=>{ tally[v] = (tally[v]||0) + 1; });
+  G.players.slice().sort((a,b)=>a.num-b.num).forEach(p=>{
+    const d = document.createElement('div');
+    d.className = 'seat';
+    if (p.i === G.human) d.classList.add('me');
+    if (!p.alive) d.classList.add('out');
+    if (p.out === 'd') d.classList.add('dead');
+    if (pickable() && p.alive && p.i !== G.human && !(pending && pending.kind==='inspect' && p.role==='spr' && false)) d.classList.add('hit');
+    if (pending && pending.kind==='vote' && !p.alive) d.classList.remove('hit');
+    let badges = '';
+    if (!p.alive) badges += '<span class="' + (p.out==='q'?'badge-out':'badge-spr') + '">' + t(p.out==='q'?'outQ':'outD') + ' · ' + t(roleKey(p.role)) + '</span>';
+    if (p.infected && p.alive && p.i === G.human) badges += '<span class="badge-inf">' + t('infectedTag') + '</span>';
+    d.innerHTML = '<div class="num">' + p.num + '</div><div class="nm">' + p.name + '</div>' +
+      (badges ? '<div class="bd">' + badges + '</div>' : '');
+    if (tally[p.i]) d.innerHTML += '<div class="vote">' + tally[p.i] + '</div>';
+    d.onclick = () => onSeat(p.i);
+    box.appendChild(d);
+  });
+}
+
+function roleKey(r){ return r==='spr'?'roleSpr':r==='insp'?'roleInsp':r==='res'?'roleRes':'roleCit'; }
+
+function pickable(){
+  if (!G || G.over) return false;
+  if (G.phase === 'vote') return true;
+  if (G.phase === 'act' && pending && pending.kind !== 'vote') return true;
+  return false;
+}
+
+function renderActions(){
+  const box = $('actions'); box.innerHTML = '';
+  const me = G.players[G.human];
+  const prompt = $('prompt');
+  if (G.over){
+    prompt.textContent = '';
+    const b = document.createElement('button');
+    b.className = 'primary';
+    b.textContent = t('again');
+    b.onclick = () => { $('game').hidden = true; $('setup').hidden = false; renderSetup(); };
+    box.classList.add('single'); box.appendChild(b);
+    return;
+  }
+  box.classList.remove('single');
+  if (!me.alive){ prompt.textContent = t('spectate'); scheduleSpectate(); return; }
+  const add = (label, fn, cls) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    box.appendChild(b);
+  };
+
+  if (G.phase === 'act'){
+    if (pending){
+      prompt.textContent = t('pickTarget') + ' (' + t(pending.kind==='test'?'actTest':pending.kind==='inspect'?'actInspect':pending.kind==='inject'?'actInject':'actBullet') + ')';
+      add(LANG==='zh'?'取消':'Cancel', () => { pending = null; render(); }, 'ghost');
+      return;
+    }
+    prompt.textContent = '';
+    add(t('actTest'), () => { pending = {kind:'test'}; render(); });
+    if (me.role === 'insp') add(t('actInspect'), () => { pending = {kind:'inspect'}; render(); });
+    add(t('actResearch') + ' +' + Math.round(GAIN[me.role] * G.pen) + '%', () => doHuman('research', G.human));
+    if (me.role === 'spr' && !me.injectUsed) add(t('actInject'), () => { pending = {kind:'inject'}; render(); }, 'danger');
+    if (me.role === 'spr' && !me.bulletUsed) add(t('actBullet'), () => { pending = {kind:'bullet'}; render(); }, 'danger');
+    if (me.role !== 'spr') add(t('actSkip'), () => doHuman('skip', null), 'ghost');
+  } else if (G.phase === 'vote'){
+    prompt.textContent = t('pickVote');
+    add(t('skipVote'), () => castVote(null), 'ghost');
+  }
+}
+
+function renderLog(){
+  const box = $('log');
+  box.innerHTML = '';
+  G.log.forEach(e=>{
+    if (e.r !== undefined && e.k === 'logRound'){ /* round header */ }
+    const d = document.createElement('div');
+    if (e.cls) d.className = e.cls;
+    d.innerHTML = t(e.k, decorate(e.vars));
+    box.appendChild(d);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function decorate(v){
+  if (!v) return v;
+  const o = {};
+  for (const k in v){
+    let x = v[k];
+    if (typeof x === 'string'){
+      x = x.split('{b}').join('<b>').split('{/b}').join('</b>');
+    }
+    o[k] = x;
+  }
+  return o;
+}
+
+/* ---------- seat clicks ---------- */
+function onSeat(i){
+  if (!G || G.over) return;
+  const p = P(i);
+  if (G.phase === 'vote' && p.alive && i !== G.human){ castVote(i); return; }
+  if (G.phase === 'act' && pending && p.alive && i !== G.human){
+    doHuman(pending.kind, i);
+    return;
+  }
+  $('prompt').textContent = p.num + ' · ' + p.name + ' · ' + (p.alive ? t('alive') : t(p.out==='q'?'outQ':'outD'));
+}
+
+/* ---------- actions ---------- */
+function gainOf(p){ return p.role==='res' ? GAIN.res : GAIN.cit; }
+
+function doHuman(kind, target){
+  pending = null;
+  G.humanAct = {kind, target};
+  resolveActions();
+}
+
+function botChoose(b){
+  const others = alivePlayers().filter(p=>p.i!==b.i);
+  if (!others.length) return {kind:'skip'};
+  if (b.role === 'spr'){
+    if (!b.injectUsed && G.round >= 2 && Math.random() < 0.75){
+      const tgt = others.filter(p=>!p.infected).sort((x,y)=>(G.trust[y.i]||1)-(G.trust[x.i]||1))[0];
+      if (tgt) return {kind:'inject', target:tgt.i};
+    }
+    if (!b.bulletUsed){
+      const threat = others.map(p=>({p, s:G.sus[b.i][p.i] || 0, tr:G.trust[p.i]||1}))
+        .filter(o=>o.s > 2.2).sort((x,y)=>y.s+y.tr*.4-(x.s+x.tr*.4))[0];
+      if (threat) return {kind:'bullet', target:threat.p.i};
+    }
+    return {kind:'research'};
+  }
+  if (b.role === 'insp'){
+    const cand = others.filter(p=>b.myInspects[p.i]===undefined)
+      .sort((x,y)=>(G.sus[b.i][y.i]||0)-(G.sus[b.i][x.i]||0));
+    if (cand.length) return {kind:'inspect', target:cand[0].i};
+    return {kind:'test', target:others[0].i};
+  }
+  const cand = others.filter(p=>b.myTests[p.i]===undefined)
+    .map(p=>({p, s:G.sus[b.i][p.i]||0}))
+    .filter(o=>o.s > 0.9).sort((x,y)=>y.s-x.s);
+  if (cand.length && Math.random() < 0.8) return {kind:'test', target:cand[0].p.i};
+  return {kind:'research'};
+}
+
+function resolveActions(){
+  const acts = [];
+  const me = G.players[G.human];
+  if (G.humanAct && G.humanAct.kind !== 'skip') acts.push({p:me, kind:G.humanAct.kind, target:G.humanAct.target});
+  alivePlayers().forEach(b=>{ if (b.bot) acts.push({p:b, kind:null, target:null, auto:true}); });
+  // bots decide first so their targets are fixed before effects land
+  const botActs = acts.filter(a=>a.auto).map(a=>({p:a.p, ...botChoose(a.p)}));
+  const all = acts.filter(a=>!a.auto).concat(botActs);
+
+  const gains = [];
+  const newInf = [];
+  const killed = [];
+  const claims = [];
+
+  all.forEach(a=>{
+    const p = a.p;
+    if (!p.alive) return;
+    if (a.kind === 'research'){ gains.push(p); return; }
+    if (a.kind === 'test' && a.target != null && P(a.target).alive){
+      const res = P(a.target).infected;
+      p.myTests[a.target] = res;
+      claims.push({by:p.i, target:a.target, kind:'test', res, truth:true});
+      return;
+    }
+    if (a.kind === 'inspect' && p.role === 'insp' && a.target != null && P(a.target).alive){
+      const res = P(a.target).role === 'spr';
+      p.myInspects[a.target] = res;
+      claims.push({by:p.i, target:a.target, kind:'inspect', res, truth:true});
+      return;
+    }
+    if (a.kind === 'inject' && p.role === 'spr' && !p.injectUsed && a.target != null && P(a.target).alive){
+      p.injectUsed = true;
+      const tgt = P(a.target);
+      if (tgt.role !== 'spr' && !tgt.infected){ tgt.infected = true; tgt.ticks = 0; newInf.push(tgt); }
+      return;
+    }
+    if (a.kind === 'bullet' && p.role === 'spr' && !p.bulletUsed && a.target != null && P(a.target).alive){
+      p.bulletUsed = true;
+      const tgt = P(a.target);
+      tgt.alive = false; tgt.out = 'd';
+      killed.push(tgt);
+      return;
+    }
+  });
+
+  // research — the lab slows down while the outbreak is live
+  const infNow = alivePlayers().filter(p=>p.infected && p.role !== 'spr').length;
+  G.pen = Math.max(0.40, 1 - DECAY * infNow);
+  const raw = gains.reduce((s,p)=>s+gainOf(p), 0);
+  const gained = Math.round(raw * G.pen);
+  if (gained){ G.cure = Math.min(G.goal, G.cure + gained); }
+
+  // public claims: research line for humans' own log only
+  claims.forEach(c=>{
+    const speaker = P(c.by);
+    if (speaker.bot){
+      if (c.kind === 'test'){
+        const lying = speaker.role === 'spr' && Math.random() < 0.55;
+        const res = lying ? !c.res : c.res;
+        publishClaim(speaker, c.target, 'test', res);
+        if (speaker.role === 'spr' && Math.random() < 0.18)
+          publishFakeInspect(speaker);
+      } else if (c.kind === 'inspect'){
+        publishClaim(speaker, c.target, 'inspect', c.res);
+      }
+    } else {
+      // human tests are private but visible to themselves in the log
+      const res = c.kind === 'inspect' ? (c.res ? t('sprYes') : t('sprNo')) : (c.res ? t('pos') : t('neg'));
+      G.log.push({k: c.kind==='inspect'?'logInspect':'logTest', vars:{by:t('you'), num:P(c.target).num, res}, cls:'ok', r:G.round});
+    }
+  });
+
+  if (gained) log('logCure', {c:Math.round(G.cure)}, 'ok');
+  killed.forEach(k=>{
+    log('logDeath', {name:k.name, num:k.num, role:t(roleKey(k.role))}, 'bad');
+    reevaluate(k.i);
+  });
+  if (checkWin()) return;
+
+  $('humanAct') ; // noop
+  G.humanAct = null;
+  G.votes = {};
+  G.phase = 'vote';
+  render();
+  // bots vote immediately; human still has to pick
+  setTimeout(botVotePhase, 60);
+}
+
+function publishClaim(speaker, target, kind, res){
+  if (speaker.bot){
+    log(kind === 'inspect' ? 'logInspect' : 'logTest',
+      {by:speaker.name, num:P(target).num, res: kind==='inspect' ? (res?t('sprYes'):t('sprNo')) : (res?t('pos'):t('neg'))},
+      'sys');
+    if (G.human === target) { /* player sees accusation */ }
+    applyClaim({by:speaker.i, target, kind, res});
+  }
+}
+
+function publishFakeInspect(speaker){
+  const cands = alivePlayers().filter(p=>p.i!==speaker.i && p.role!=='spr');
+  if (!cands.length) return;
+  const tgt = cands[Math.floor(Math.random()*cands.length)];
+  log('logInspect', {by:speaker.name, num:tgt.num, res:t('sprYes')}, 'sys');
+  applyClaim({by:speaker.i, target:tgt.i, kind:'inspect', res:true});
+}
+
+function applyClaim(c){
+  G.claims.push(c);
+  G.players.forEach(b=>{
+    if (!b.alive || b.i === c.by) return;
+    const w = clamp(G.trust[c.by] || 1, .2, 2.2);
+    if (c.kind === 'inspect'){
+      G.sus[b.i][c.target] += (c.res ? 3.2 : -2.4) * w;
+    } else if (c.kind === 'test'){
+      G.sus[b.i][c.target] += c.res ? 0.7 * w : 0;
+    }
+  });
+  // spreaders always shield their partner
+  G.players.forEach(b=>{
+    if (b.role === 'spr') G.spreaders.forEach(s=>{ if (s!==b.i) G.sus[b.i][s] = -99; });
+  });
+}
+
+function reevaluate(revealedIdx){
+  const truth = P(revealedIdx).role === 'spr';
+  G.claims.forEach(c=>{
+    if (c.target !== revealedIdx || c.kind !== 'inspect') return;
+    const right = (c.res === truth);
+    G.trust[c.by] = clamp((G.trust[c.by]||1) * (right ? 1.4 : 0.42), .15, 2.4);
+  });
+}
+
+/* ---------- voting ---------- */
+function botVotePhase(){
+  if (!G || G.phase !== 'vote') return;
+  alivePlayers().forEach(b=>{
+    if (!b.bot) return;
+    G.votes[b.i] = botVote(b);
+  });
+  render();
+}
+
+function botVote(b){
+  const cands = alivePlayers().filter(p=>p.i !== b.i);
+  if (!cands.length) return null;
+  let best = null, bestS = -1e9;
+  cands.forEach(p=>{
+    let s = (G.sus[b.i][p.i] || 0) + Math.random()*0.6;
+    if (p.i === G.human) s += 0.15;
+    if (b.role === 'spr' && G.spreaders.includes(p.i)) s = -999;
+    if (s > bestS){ bestS = s; best = p.i; }
+  });
+  return best;
+}
+
+function castVote(target){
+  G.votes[G.human] = target;
+  const count = {};
+  Object.values(G.votes).forEach(v=>{ if (v!=null) count[v] = (count[v]||0)+1; });
+  let top = -1, topN = 0, tie = false;
+  Object.keys(count).forEach(k=>{
+    const v = count[k];
+    if (v > topN){ top = +k; topN = v; tie = false; }
+    else if (v === topN) tie = true;
+  });
+  // log the open vote
+  Object.keys(G.votes).forEach(k=>{
+    if (!P(+k).alive) return;          // the dead do not vote
+    const v = G.votes[k];
+    log('logVote', {by: P(+k).name, num: v==null ? '—' : P(v).num}, '');
+    if (v != null && v !== +k){
+      G.players.forEach(b=>{ if (b.bot && b.i !== +k) G.sus[b.i][+k] += 0.35; });
+    }
+  });
+  if (top >= 0 && !tie){
+    const q = P(top);
+    q.alive = false; q.out = 'q';
+    log('logQuar', {name:q.name, num:q.num, role:t(roleKey(q.role))}, 'bad');
+    reevaluate(top);
+  } else {
+    log('logNoQuar', {}, '');
+  }
+  G.votes = {};
+  if (checkWin()) return;
+  G.phase = 'spread';
+  render();
+  setTimeout(spreadPhase, 420);
+}
+
+/* ---------- spread ---------- */
+function chainTarget(p){
+  const list = byNum();
+  let k = list.findIndex(q=>q.i === p.i);
+  if (k < 0) return null;
+  for (let step=1; step<=list.length; step++){
+    const q = list[(k+step) % list.length];
+    if (q.i === p.i) break;
+    if (q.role === 'spr') continue;      // spreaders are immune
+    if (q.infected) continue;            // already carries it
+    return q;
+  }
+  return null;
+}
+
+function spreadPhase(){
+  if (!G || G.over) return;
+  log('logSpread', {}, 'hd');
+  // spreaders are silent carriers: their own number passes the virus on too
+  const carriers = alivePlayers().filter(p=>p.role === 'spr');
+  const infectedNow = [];
+  carriers.forEach(p=>{
+    const tgt = chainTarget(p);
+    if (tgt && !tgt.infected){ tgt.infected = true; tgt.ticks = 0; infectedNow.push(tgt); }
+  });
+  if (infectedNow.length){ log('logInfect', {n:infectedNow.length}, 'bad'); G.goal += MUT * infectedNow.length; }
+  else log('logInfect', {n:0}, '');
+  // ageing & death
+  const died = [];
+  alivePlayers().forEach(p=>{
+    if (p.infected && p.role !== 'spr'){
+      p.ticks++;
+      if (p.ticks >= 2){ p.alive = false; p.out = 'd'; died.push(p); }
+    }
+  });
+  died.forEach(d=>{
+    log('logDeath', {name:d.name, num:d.num, role:t(roleKey(d.role))}, 'bad');
+    reevaluate(d.i);
+  });
+  if (checkWin()) return;
+  if (G.round >= G.maxR){ endGame('spr', 'whyTimeout'); return; }
+  G.round++;
+  G.phase = 'act';
+  G.votes = {};
+  log('logRound', {r:G.round}, 'hd');
+  render();
+}
+
+/* ---------- win ---------- */
+function checkWin(){
+  const spr = G.players.filter(p=>p.role === 'spr');
+  if (G.cure >= G.goal){ endGame('cit','whyCure'); return true; }
+  if (spr.every(p=>!p.alive)){ endGame('cit','whySprOut'); return true; }
+  const living = alivePlayers();
+  const inf = living.filter(p=>p.infected && p.role !== 'spr').length;
+  if (inf * 2 > living.length){ endGame('spr','whyMass'); return true; }
+  return false;
+}
+
+function endGame(side, why){
+  G.over = true; G.phase = 'over'; G.winner = side; G.reason = why;
+  const me = G.players[G.human];
+  const mySide = me.role === 'spr' ? 'spr' : 'cit';
+  const won = mySide === side;
+  const card = $('resultCard');
+  card.hidden = false;
+  card.innerHTML = '<h3 style="color:' + (won ? '#86efac' : '#fca5a5') + '">' +
+      t(side === 'cit' ? 'winCit' : 'winSpr') + ' — ' + t(won ? 'youWin' : 'youLose') + '</h3>' +
+    '<p>' + t(why) + '</p>' +
+    '<p>' + G.players.slice().sort((a,b)=>a.num-b.num).map(p=>
+      p.num + ' · ' + p.name + ' · ' + t(roleKey(p.role)) + (p.alive ? '' : ' (' + t(p.out==='q'?'outQ':'outD') + ')')
+    ).join('<br>') + '</p>';
+  render();
+  card.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+/* ---------- rules sheet ---------- */
+function openRules(){
+  $('rulesTitle').textContent = t('rulesTitle');
+  $('rulesBody').innerHTML = RULES[LANG] || RULES.zh;
+  $('rulesClose').textContent = t('close');
+  $('rules').hidden = false;
+}
+
+/* ---------- wiring ---------- */
+$('langBtn').onclick = () => {
+  LANG = LANG === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('vg_lang', LANG);
+  renderSetup();
+  if (G){ render(); if (G.over) endGame(G.winner, G.reason); }
+  if (!$('rules').hidden) openRules();
+};
+$('startBtn').onclick = () => startGame();
+$('btnRules').onclick = openRules;
+$('rulesClose').onclick = () => { $('rules').hidden = true; };
+renderSetup();
+</script>
+</body>
+</html>
