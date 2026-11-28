@@ -615,8 +615,12 @@ function botChoose(b){
   if (!others.length) return {kind:'skip'};
   if (b.role === 'spr'){
     if (!b.injectUsed && G.round >= 2 && Math.random() < 0.75){
-      const tgt = others.filter(p=>!p.infected).sort((x,y)=>(G.trust[y.i]||1)-(G.trust[x.i]||1))[0];
-      if (tgt) return {kind:'inject', target:tgt.i};
+      const pool = others.filter(p=>!p.infected);
+      if (pool.length){
+        const low = Math.min.apply(null, pool.map(p=>G.trust[p.i]||1));
+        const pick = pool.filter(p=>(G.trust[p.i]||1) <= low + 1e-9);
+        return {kind:'inject', target:pick[Math.floor(Math.random()*pick.length)].i};
+      }
     }
     if (!b.bulletUsed){
       const threat = others.map(p=>({p, s:G.sus[b.i][p.i] || 0, tr:G.trust[p.i]||1}))
@@ -626,10 +630,14 @@ function botChoose(b){
     return {kind:'research'};
   }
   if (b.role === 'insp'){
-    const cand = others.filter(p=>b.myInspects[p.i]===undefined)
-      .sort((x,y)=>(G.sus[b.i][y.i]||0)-(G.sus[b.i][x.i]||0));
-    if (cand.length) return {kind:'inspect', target:cand[0].i};
-    return {kind:'test', target:others[0].i};
+    const cand = others.filter(p=>b.myInspects[p.i]===undefined);
+    if (cand.length){
+      // break ties at random: seat order must never decide who gets inspected first
+      const top = Math.max.apply(null, cand.map(p=>G.sus[b.i][p.i]||0));
+      const pick = cand.filter(p=>(G.sus[b.i][p.i]||0) >= top - 1e-9);
+      return {kind:'inspect', target:pick[Math.floor(Math.random()*pick.length)].i};
+    }
+    return {kind:'test', target:others[Math.floor(Math.random()*others.length)].i};
   }
   const cand = others.filter(p=>b.myTests[p.i]===undefined)
     .map(p=>({p, s:G.sus[b.i][p.i]||0}))
@@ -786,7 +794,6 @@ function botVote(b){
   let best = null, bestS = -1e9;
   cands.forEach(p=>{
     let s = (G.sus[b.i][p.i] || 0) + Math.random()*0.6;
-    if (p.i === G.human) s += 0.15;
     if (b.role === 'spr' && G.spreaders.includes(p.i)) s = -999;
     if (s > bestS){ bestS = s; best = p.i; }
   });
